@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.16)
+project(k_overlap_interval_scheduling CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+add_compile_options(-Wall -Wextra)
+
+set(ENGINE_SRC
+  cpp/src/sweep_line.cpp
+  cpp/src/greedy.cpp
+  cpp/src/brute_force.cpp
+  cpp/src/dp.cpp)
+
+add_library(engine_core STATIC ${ENGINE_SRC})
+target_include_directories(engine_core PUBLIC cpp/include)
+
+add_executable(engine cpp/src/main.cpp)
+target_link_libraries(engine engine_core)
+
+add_executable(run_tests tests/run_tests.cpp)
+target_link_libraries(run_tests engine_core)

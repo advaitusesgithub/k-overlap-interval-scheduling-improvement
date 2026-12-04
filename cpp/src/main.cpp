@@ -1,5 +1,6 @@
 // main.cpp : CLI for the k-Overlap Interval Scheduling engine
 // Mode A: engine --mode A --algo greedy_finish|greedy_profit|greedy_ratio|brute|dp --k <int> --input f.csv
+// Info:   engine --mode info --input f.csv [--edges 1]   (dataset statistics, optional conflict edge list)
 // Mode B: engine --mode B --algo backtrack|bnb|brute --B <int> --input f.csv
 //           [--order input|degree|profit|ratio] [--incumbent 0|1] [--bound 0|1] [--limit <max nodes>]
 //   bnb defaults: --order degree --incumbent 1 --bound 1;  backtrack defaults: --order input
@@ -36,13 +37,49 @@ static void printSelected(const std::vector<Interval>& v, const Result& r) {
 int main(int argc, char** argv) {
     std::map<std::string, std::string> a;
     for (int i = 1; i + 1 < argc; i += 2) a[argv[i]] = argv[i + 1];
-    if (!a.count("--mode") || !a.count("--algo") || !a.count("--input"))
-        return fail("usage: engine --mode A|B --algo <name> --k <int> | --B <int> --input <file.csv>", 2);
-    const std::string mode = a["--mode"], algo = a["--algo"];
-    if (mode != "A" && mode != "B") return fail("mode must be A or B", 2);
+    if (!a.count("--mode") || !a.count("--input"))
+        return fail("usage: engine --mode A|B --algo <name> --k <int> | --B <int> --input <file.csv>  |  engine --mode info --input <file.csv> [--edges 1]", 2);
+    const std::string mode = a["--mode"];
+    if (mode != "A" && mode != "B" && mode != "info") return fail("mode must be A, B or info", 2);
+    if (mode != "info" && !a.count("--algo")) return fail("--algo is required for mode A and B", 2);
+    const std::string algo = a.count("--algo") ? a["--algo"] : "";
 
     std::vector<Interval> v;
     try { v = parseCSVFile(a["--input"]); } catch (const std::exception& e) { return fail(e.what(), 1); }
+
+    if (mode == "info") {
+        // Dataset statistics: sweep-line concurrency + sweep-line conflict graph.
+        Graph g = buildConflictGraph(v);
+        long long tmin = 0, tmax = 0, total = 0, maxDeg = 0, degSum = 0;
+        for (size_t i = 0; i < v.size(); ++i) {
+            tmin = (i == 0) ? v[i].s : std::min(tmin, v[i].s);
+            tmax = (i == 0) ? v[i].f : std::max(tmax, v[i].f);
+            total += v[i].w;
+            maxDeg = std::max(maxDeg, (long long)g[i].size());
+            degSum += (long long)g[i].size();
+        }
+        std::cout << "{\n  \"mode\": \"info\",\n  \"n\": " << v.size() << ",\n  \"time_min\": " << tmin
+                  << ",\n  \"time_max\": " << tmax << ",\n  \"total_profit\": " << total
+                  << ",\n  \"max_concurrency\": " << maxConcurrencyAll(v)
+                  << ",\n  \"conflict_edges\": " << countEdges(g) << ",\n  \"max_degree\": " << maxDeg
+                  << ",\n  \"avg_degree\": " << (v.empty() ? 0.0 : (double)degSum / (double)v.size());
+        if (a.count("--edges") && a["--edges"] != "0") {
+            const long long cap = 20000;
+            long long printed = 0;
+            bool truncated = false;
+            std::cout << ",\n  \"edges\": [";
+            for (size_t i = 0; i < v.size() && !truncated; ++i)
+                for (int j : g[i])
+                    if ((int)i < j) {
+                        if (printed >= cap) { truncated = true; break; }
+                        std::cout << (printed ? ", " : "") << "[\"" << jsonEscape(v[i].id) << "\", \"" << jsonEscape(v[j].id) << "\"]";
+                        ++printed;
+                    }
+            std::cout << "],\n  \"edges_truncated\": " << (truncated ? "true" : "false");
+        }
+        std::cout << "\n}\n";
+        return 0;
+    }
 
     if (mode == "A") {
         int k = 1;

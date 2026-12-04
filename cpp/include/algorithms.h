@@ -8,6 +8,7 @@ struct Result {
     long long profit = 0;
     long long nodes = 0;   // search nodes visited (Problem B solvers)
     long long pruned = 0;  // branches cut by the upper bound (Problem B solvers)
+    bool completed = true; // false if a node limit stopped the search early (profit is then only a lower bound)
 };
 
 // ---- sweep_line.cpp ----

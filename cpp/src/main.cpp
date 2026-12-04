@@ -1,7 +1,7 @@
 // main.cpp : CLI for the k-Overlap Interval Scheduling engine
 // Mode A: engine --mode A --algo greedy_finish|greedy_profit|greedy_ratio|brute|dp --k <int> --input f.csv
 // Mode B: engine --mode B --algo backtrack|bnb|brute --B <int> --input f.csv
-//           [--order input|degree|profit|ratio] [--incumbent 0|1] [--bound 0|1]
+//           [--order input|degree|profit|ratio] [--incumbent 0|1] [--bound 0|1] [--limit <max nodes>]
 //   bnb defaults: --order degree --incumbent 1 --bound 1;  backtrack defaults: --order input
 #include <chrono>
 #include <iostream>
@@ -88,12 +88,14 @@ int main(int argc, char** argv) {
     if (algo == "bnb") { opt.greedyIncumbent = true; opt.useBound = true; }
     if (algo == "bnb" && a.count("--incumbent")) opt.greedyIncumbent = (a["--incumbent"] != "0");
     if (algo == "bnb" && a.count("--bound")) opt.useBound = (a["--bound"] != "0");
+    if (a.count("--limit")) {
+        try { opt.nodeLimit = std::stoll(a["--limit"]); } catch (...) { return fail("invalid --limit", 2); }
+    }
 
     Result r;
     auto t0 = std::chrono::steady_clock::now();
     try {
-        if (algo == "backtrack") r = backtrackStandard(v, g, B, order);
-        else if (algo == "bnb") r = branchAndBound(v, g, B, opt);
+        if (algo == "backtrack" || algo == "bnb") r = branchAndBound(v, g, B, opt);
         else if (algo == "brute") r = bruteForceB(v, g, B);
         else return fail("unknown algo '" + algo + "' for mode B", 2);
     } catch (const std::exception& e) { return fail(e.what(), 1); }
@@ -107,6 +109,7 @@ int main(int argc, char** argv) {
     printSelected(v, r);
     std::cout << "  \"conflicts_used\": " << conflicts
               << ",\n  \"feasible\": " << (conflicts <= B ? "true" : "false")
+              << ",\n  \"completed\": " << (r.completed ? "true" : "false")
               << ",\n  \"nodes\": " << r.nodes << ",\n  \"pruned\": " << r.pruned
               << ",\n  \"graph_ms\": " << graphMs << ",\n  \"runtime_ms\": " << ms << "\n}\n";
     return 0;

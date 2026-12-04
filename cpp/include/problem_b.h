@@ -22,6 +22,7 @@ struct BOptions {
     Order order = Order::Input;
     bool greedyIncumbent = false;  // seed bestProfit with a greedy feasible solution
     bool useBound = false;         // prune with admissible bound: profit + remaining <= best
+    long long nodeLimit = 0;       // 0 = unlimited; otherwise stop after this many nodes (completed=false)
 };
 
 // Greedy feasible selection for budget B (profit/(1+degree) order). Heuristic, not exact.

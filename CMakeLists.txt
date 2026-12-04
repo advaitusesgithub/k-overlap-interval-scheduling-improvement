@@ -26,3 +26,12 @@ target_link_libraries(run_tests engine_core)
 
 add_executable(run_tests_b tests/run_tests_b.cpp)
 target_link_libraries(run_tests_b engine_core)
+
+add_executable(gen cpp/src/gen.cpp)
+target_link_libraries(gen engine_core)
+
+add_executable(bench cpp/src/bench.cpp)
+target_link_libraries(bench engine_core)
+
+add_executable(run_tests_gen tests/run_tests_gen.cpp)
+target_link_libraries(run_tests_gen engine_core)

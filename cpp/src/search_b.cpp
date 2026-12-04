@@ -59,6 +59,7 @@ struct Searcher {
     std::vector<char> inSel;
     std::vector<int> cur;
     Result best;
+    bool aborted = false;
 
     Searcher(const std::vector<Interval>& v_, const Graph& g_, long long B_, const BOptions& o_)
         : v(v_), g(g_), B(B_), opt(o_), n((int)v_.size()), inSel(v_.size(), 0) {
@@ -68,7 +69,9 @@ struct Searcher {
     }
 
     void search(int pos, long long profit, long long conflicts) {
+        if (aborted) return;
         ++best.nodes;
+        if (opt.nodeLimit > 0 && best.nodes > opt.nodeLimit) { aborted = true; return; }
         // Admissible bound: ignoring conflicts, the branch can gain at most suffix[pos].
         if (opt.useBound && profit + suffix[pos] <= best.profit) { ++best.pruned; return; }
         if (pos == n) {
@@ -112,6 +115,7 @@ Result branchAndBound(const std::vector<Interval>& v, const Graph& g, long long 
     s.best.nodes = 0;
     s.best.pruned = 0;
     s.search(0, 0, 0);
+    s.best.completed = !s.aborted;
     std::sort(s.best.selected.begin(), s.best.selected.end());
     return s.best;
 }

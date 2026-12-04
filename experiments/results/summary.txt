@@ -1,0 +1,94 @@
+H1a  DP vs brute force (k=1)
+  profits matched on every instance: True
+     brute_ms   dp_ms
+n                    
+6      0.0062  0.0003
+8      0.0312  0.0003
+10     0.1674  0.0005
+12     0.7156  0.0005
+14     3.4297  0.0011
+16     8.5114  0.0005
+18    51.0949  0.0006
+20   248.1170  0.0005
+22  1062.9700  0.0006
+
+H1b  DP scaling
+      n    dp_ms
+   1000   0.0818
+   3000   0.3160
+  10000   1.2045
+  30000   4.3305
+ 100000  15.6939
+ 300000  55.5267
+1000000 239.5310
+
+H1c  greedy profit / DP optimum (k=1), mean over instances
+rule     earliest_finish  highest_profit  profit_per_duration
+density                                                      
+1                  0.864           0.979                0.955
+2                  0.827           0.947                0.941
+4                  0.814           0.896                0.935
+8                  0.800           0.829                0.935
+16                 0.797           0.735                0.940
+  worst single ratio per rule:
+rule
+earliest_finish        0.745
+highest_profit         0.677
+profit_per_duration    0.895
+
+H2  sweep line vs pairwise (median ms)
+family      n  density       m  sweep_conc_ms  naive_conc_ms  sweep_graph_ms  naive_graph_ms
+sparse    200        4     695         0.0054         0.0506          0.0565          0.0982
+sparse    500        4    1703         0.0182         0.3103          0.1479          0.4548
+sparse   1000        4    3527         0.0794         1.6788          0.3444          2.4204
+sparse   2000        4    7139         0.2781         8.1940          0.7171          5.9784
+sparse   5000        4   18307         0.4214        51.8010          1.8143         34.7604
+sparse  10000        4   36393         0.9605       224.1995          3.5712        141.8646
+sparse  20000        4   73227         2.2565       928.1982         10.3367        534.4006
+sparse  50000        4  182098         5.7970            NaN         22.7376             NaN
+sparse 100000        4  363832        11.4306            NaN         40.8268             NaN
+ dense    200       50    7475         0.0057         0.0425          0.3611          0.2173
+ dense    500      125   45954         0.0220         0.2750          2.1616          1.0660
+ dense   1000      250  188918         0.0588         1.5597          9.1819          4.3770
+ dense   2000      500  769972         0.1386         7.3802         38.3097         24.3066
+ dense   4000     1000 3099582         0.2611        32.2854        157.9650         71.1111
+
+H3/H4  Ablation, small n (exhaustive baselines included). Median search nodes.
+order=input, effect of each enhancement:
+variant     plain  incumbent only    bound  incumbent+bound
+n                                                          
+14         5818.5          5818.5   1468.0           1210.5
+18        46140.0         46140.0   6313.5           4137.0
+22       230968.5        230968.5  23658.5          19563.0
+
+incumbent+bound, effect of ordering (median nodes):
+order  degree    input  profit   ratio
+n                                     
+14      311.5   1210.5   304.0   441.0
+18     1155.0   4137.0  1146.0  1530.0
+22     4128.5  19563.0  3778.0  6999.0
+
+best ordering per instance (fewest nodes), counts across all small instances:
+degree    92
+profit    87
+ratio      1
+
+greedy incumbent quality (profit / optimum): mean 0.984, min 0.853
+
+Ablation, scale (incumbent+bound, node cap). Fraction of runs that finished and median nodes of finished runs:
+completion rate:
+order  degree  input  profit  ratio
+n                                  
+24       1.00   1.00    1.00   1.00
+28       1.00   0.98    1.00   1.00
+32       0.98   0.73    1.00   0.98
+36       0.87   0.43    0.92   0.87
+40       0.60   0.27    0.75   0.48
+median nodes (finished runs only):
+order    degree      input    profit      ratio
+n                                              
+24      13590.0    66591.0   10203.5    16192.5
+28      49952.5   435786.0   39914.0    70278.5
+32     221245.0  1071458.5  146944.0   275504.0
+36     588069.0   374263.5  478045.0  1065093.5
+40     790670.5   653512.0  663598.0   613189.0

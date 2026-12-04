@@ -6,7 +6,8 @@
 struct Result {
     std::vector<int> selected;  // indices into the input vector, ascending
     long long profit = 0;
-    long long nodes = 0;  // search nodes (used by Problem B solvers later)
+    long long nodes = 0;   // search nodes visited (Problem B solvers)
+    long long pruned = 0;  // branches cut by the upper bound (Problem B solvers)
 };
 
 // ---- sweep_line.cpp ----

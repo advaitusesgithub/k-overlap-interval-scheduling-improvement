@@ -11,7 +11,9 @@ set(ENGINE_SRC
   cpp/src/sweep_line.cpp
   cpp/src/greedy.cpp
   cpp/src/brute_force.cpp
-  cpp/src/dp.cpp)
+  cpp/src/dp.cpp
+  cpp/src/conflict_graph.cpp
+  cpp/src/search_b.cpp)
 
 add_library(engine_core STATIC ${ENGINE_SRC})
 target_include_directories(engine_core PUBLIC cpp/include)
@@ -21,3 +23,6 @@ target_link_libraries(engine engine_core)
 
 add_executable(run_tests tests/run_tests.cpp)
 target_link_libraries(run_tests engine_core)
+
+add_executable(run_tests_b tests/run_tests_b.cpp)
+target_link_libraries(run_tests_b engine_core)

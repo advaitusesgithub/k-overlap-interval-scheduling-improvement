@@ -1,0 +1,40 @@
+Measured growth vs claimed bound (operation counts)
+
+problem algorithm         claimed                    fitted model             ops/f(n) band      verdict
+--------------------------------------------------------------------------------------------------------
+A       brute             Theta(2^n)                 ~ 2.000^n  (R2=1.000)    1 .. 1             constant-factor match
+A       dp_naive          Theta(phi^n)  [p(i)=i-2]   ~ 1.618^n  (R2=1.000)    2.3 .. 2.3         constant-factor match
+A       dp_naive_disjoint Theta(2^n)  [p(i)=i-1]     ~ 2.000^n  (R2=1.000)    2 .. 2             constant-factor match
+A       dp_memo           Theta(n log n)             ~ n^1.09  (R2=1.000)     1.6 .. 1.7         constant-factor match
+conc    pairwise          Theta(n^2)                 ~ n^2.00  (R2=1.000)     1 .. 1             constant-factor match
+conc    sweep             Theta(n log n)             ~ n^1.10  (R2=1.000)     2.6 .. 2.8         constant-factor match
+B       backtrack         O(2^n) worst case          ~ 1.640^n  (R2=0.994)    0.055 .. 0.99      ratio falls: bound holds, not tight on these inputs
+B       bnb               O(2^n) worst case          ~ 1.444^n  (R2=0.980)    3.5e-05 .. 0.05    ratio falls: bound holds, not tight on these inputs
+B       dp_sweep          O(n) for fixed omega and B ~ n^0.99  (R2=0.993)     24 .. 48           constant-factor match
+B       dp_sweep_nosplit  O(n) for fixed omega and B ~ n^1.02  (R2=1.000)     43 .. 48           constant-factor match
+
+Why each bound holds:
+  brute             T(n) = 2T(n-1) + c   (subsets)
+  dp_naive          C(i) = 1 + C(i-1) + C(i-2)   (p(i) = i-2): characteristic roots give phi^n
+  dp_naive_disjoint C(i) = 2C(i-1) + 1   (disjoint intervals, p(i) = i-1): C(n) = 2^(n+1) - 1
+  dp_memo           sort: T(n) = 2T(n/2) + Theta(n), Master case 2; DP table: n states
+  pairwise          n x n pair checks
+  sweep             sort 2n events: T(n) = 2T(n/2) + Theta(n)
+  backtrack         T(n) = 2T(n-1) + c   (include / exclude)
+  bnb               same recurrence; pruning does not change the worst case
+  dp_sweep          n layers x (states bounded by omega and B)
+  dp_sweep_nosplit  n layers, no component split
+
+Problem B DP: dependence on the budget B (n fixed)
+  omega = 11;  ops: B=0: 15657, B=1: 44923, B=2: 70466, B=3: 110638, B=4: 147080, B=6: 227310, B=8: 310723, B=12: 481075, B=16: 644667, B=24: 941417
+  Worst-case bound: states <= (B+1) * sum_{a <= sqrt(2B)} C(omega, a), i.e. polynomial in omega of degree O(sqrt(B)).
+  On this instance the measured growth in B is close to linear; the bound is a ceiling, not a prediction.
+
+Problem B DP: dependence on the overlap omega (n and B fixed)
+  omega=6: 24744, omega=8: 70420, omega=13: 217021, omega=18: 527262, omega=30: 1043575
+
+Doubling test (work multiplier when n doubles; linear 2.0, n log n ~2.1, quadratic 4.0):
+  dp_memo    median x2.13  (last: x2.10)
+  sweep      median x2.13  (last: x2.13)
+  pairwise   median x4.00  (last: x4.00)
+  dp_sweep   median x2.03  (last: x2.03)

@@ -82,6 +82,19 @@ class TestBridge(unittest.TestCase):
             self.assertTrue(r["feasible"])
         self.assertLess(res["bnb"]["nodes"], res["backtrack"]["nodes"])
 
+    def test_dp_sweep_matches_other_exact_solvers(self):
+        df = bridge.generate_instance(24, 3.0, 4)
+        ref = bridge.run_engine(df, "B", "bnb", B=4)["total_profit"]
+        out = bridge.run_engine(df, "B", "dp_sweep", B=4)
+        self.assertEqual(out["total_profit"], ref)
+        self.assertTrue(out["feasible"])
+        self.assertGreater(out["ops"], 0)
+        self.assertGreaterEqual(out["omega"], 1)
+
+    def test_naive_recursion_matches_dp(self):
+        self.assertEqual(bridge.run_engine(WORKSHOPS, "A", "dp_naive", k=1)["total_profit"],
+                         bridge.run_engine(WORKSHOPS, "A", "dp", k=1)["total_profit"])
+
     def test_bnb_options_pass_through(self):
         df = datasets.sample("Conflict-budget sample (6 intervals)")
         full = bridge.run_engine(df, "B", "bnb", B=2, order="degree", incumbent=True, bound=True)

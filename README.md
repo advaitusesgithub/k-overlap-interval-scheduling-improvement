@@ -29,6 +29,7 @@ cmake --build build
 .\build\run_tests.exe        # Problem A   (29 checks)
 .\build\run_tests_b.exe      # Problem B   (16 checks)
 .\build\run_tests_gen.exe    # generator   (7 checks)
+.\build\run_tests_dp.exe     # Problem B DP, naive recursion, operation counters (22 checks)
 ```
 
 After replacing source files, do a clean rebuild (`Remove-Item -Recurse -Force build`) so stale objects are not reused.
@@ -45,8 +46,8 @@ After replacing source files, do a clean rebuild (`Remove-Item -Recurse -Force b
 
 | Mode | Algorithms | Options |
 |---|---|---|
-| A | `greedy_finish`, `greedy_profit`, `greedy_ratio`, `dp` (k = 1), `brute` (n <= 25) | `--k` |
-| B | `backtrack`, `bnb`, `brute` (n <= 25) | `--B`, `--order input\|degree\|profit\|ratio`, `--incumbent 0\|1`, `--bound 0\|1`, `--limit <nodes>` |
+| A | `greedy_finish`, `greedy_profit`, `greedy_ratio`, `dp` (k = 1), `dp_naive` (k = 1, `--limit` calls), `brute` (n <= 25) | `--k` |
+| B | `backtrack`, `bnb`, `dp_sweep`, `brute` (n <= 25) | `--B`, `--order input\|degree\|profit\|ratio`, `--incumbent 0\|1`, `--bound 0\|1`, `--limit <nodes>`, `--split 0\|1`, `--pareto 0\|1` |
 | info | dataset statistics (sweep-line concurrency and conflict graph) | `--edges 1` |
 
 Output is JSON: selected IDs, total profit, feasibility (independently re-checked), search nodes, runtime measured inside C++.
@@ -57,7 +58,10 @@ Output is JSON: selected IDs, total profit, feasibility (independently re-checke
 .\build\bench.exe --out experiments\results --reps 5      # about 1 minute; add --quick for a 6 second run
 pip install -r python\requirements.txt
 python experiments\plot_results.py experiments\results
+python experiments\asymptotics.py experiments\results    # fits growth models to operation counts
 ```
+
+The recurrences, solutions and proofs behind each bound are in `docs/ANALYSIS.md`.
 
 ## Streamlit demonstrator
 

@@ -32,3 +32,21 @@ Result backtrackStandard(const std::vector<Interval>& v, const Graph& g, long lo
                          Order order = Order::Input);  // plain include/exclude search
 Result branchAndBound(const std::vector<Interval>& v, const Graph& g, long long B, const BOptions& opt);
 Result bruteForceB(const std::vector<Interval>& v, const Graph& g, long long B);  // n <= 25
+
+// ---- dp_b.cpp ----  exact DP for Problem B, parameterised by the overlap omega and the budget B
+// Process intervals by start time. A pair (j, i) with j before i overlaps iff f_j > s_i, so including i adds
+// |{selected j still active at s_i}| conflicts. Those active selected intervals form a clique, hence a(a-1)/2 <= B
+// bounds their number a by aStar(B). State = (finish times of selected active intervals, conflicts used so far).
+//   states per layer <= (B+1) * sum_{a <= min(omega, aStar(B))} C(omega, a)
+//   time O(n * B * omega * sum_{a <= min(omega, aStar(B))} C(omega, a))   -- linear in n for fixed omega and B
+// Optional hybrid reductions (both exact): split the input at time gaps into independent components and combine the
+// per-component tables "best profit with <= b conflicts" by a (max,+) convolution over the budget; Pareto-prune states
+// (same active set, more conflicts, no more profit). Result: ops = transitions + merge steps, nodes = states stored,
+// peak = largest layer.
+struct DpBOptions {
+    bool splitComponents = true;
+    bool pareto = true;
+};
+Result dpSweepB(const std::vector<Interval>& v, long long B, const DpBOptions& opt = DpBOptions());
+int aStar(long long B);                          // largest a with a(a-1)/2 <= B
+double activeSetBound(int omega, long long B);   // sum_{a <= min(omega, aStar(B))} C(omega, a)

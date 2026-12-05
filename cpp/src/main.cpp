@@ -1,8 +1,8 @@
 // main.cpp : CLI for the k-Overlap Interval Scheduling engine
-// Mode A: engine --mode A --algo greedy_finish|greedy_profit|greedy_ratio|brute|dp --k <int> --input f.csv
+// Mode A: engine --mode A --algo greedy_finish|greedy_profit|greedy_ratio|brute|dp|dp_naive --k <int> --input f.csv
 // Info:   engine --mode info --input f.csv [--edges 1]   (dataset statistics, optional conflict edge list)
-// Mode B: engine --mode B --algo backtrack|bnb|brute --B <int> --input f.csv
-//           [--order input|degree|profit|ratio] [--incumbent 0|1] [--bound 0|1] [--limit <max nodes>]
+// Mode B: engine --mode B --algo backtrack|bnb|dp_sweep|brute --B <int> --input f.csv
+//           [--order input|degree|profit|ratio] [--incumbent 0|1] [--bound 0|1] [--limit <max nodes>] [--split 0|1] [--pareto 0|1]
 //   bnb defaults: --order degree --incumbent 1 --bound 1;  backtrack defaults: --order input
 #include <chrono>
 #include <iostream>
@@ -95,6 +95,11 @@ int main(int argc, char** argv) {
             else if (algo == "dp") {
                 if (k != 1) return fail("dp is exact only for k = 1", 2);
                 r = dpWeightedInterval(v);
+            } else if (algo == "dp_naive") {
+                if (k != 1) return fail("dp_naive is for k = 1 only", 2);
+                long long lim = 50000000;
+                try { if (a.count("--limit")) lim = std::stoll(a["--limit"]); } catch (...) { return fail("invalid --limit", 2); }
+                r = dpNaiveRecursive(v, lim);
             } else return fail("unknown algo '" + algo + "' for mode A", 2);
         } catch (const std::exception& e) { return fail(e.what(), 1); }
         double ms = msSince(t0);
@@ -103,6 +108,8 @@ int main(int argc, char** argv) {
         printSelected(v, r);
         std::cout << "  \"max_concurrency\": " << maxConcurrency(v, r.selected)
                   << ",\n  \"feasible\": " << (isFeasibleK(v, r.selected, k) ? "true" : "false")
+                  << ",\n  \"completed\": " << (r.completed ? "true" : "false")
+                  << ",\n  \"ops\": " << (algo == "brute" ? r.nodes : r.ops)
                   << ",\n  \"nodes\": " << r.nodes << ",\n  \"runtime_ms\": " << ms << "\n}\n";
         return 0;
     }
@@ -134,6 +141,12 @@ int main(int argc, char** argv) {
     try {
         if (algo == "backtrack" || algo == "bnb") r = branchAndBound(v, g, B, opt);
         else if (algo == "brute") r = bruteForceB(v, g, B);
+        else if (algo == "dp_sweep") {
+            DpBOptions d;
+            if (a.count("--split")) d.splitComponents = (a["--split"] != "0");
+            if (a.count("--pareto")) d.pareto = (a["--pareto"] != "0");
+            r = dpSweepB(v, B, d);
+        }
         else return fail("unknown algo '" + algo + "' for mode B", 2);
     } catch (const std::exception& e) { return fail(e.what(), 1); }
     double ms = msSince(t0);
@@ -141,12 +154,14 @@ int main(int argc, char** argv) {
     long long conflicts = countConflicts(v, r.selected);
     std::cout << "{\n  \"mode\": \"B\",\n  \"algo\": \"" << algo << "\",\n  \"B\": " << B
               << ",\n  \"n\": " << v.size() << ",\n  \"conflict_edges\": " << countEdges(g)
-              << ",\n  \"order\": \"" << (algo == "brute" ? "-" : orderName(order))
+              << ",\n  \"order\": \"" << ((algo == "brute" || algo == "dp_sweep") ? "-" : orderName(order))
               << "\",\n  \"total_profit\": " << r.profit << ",\n";
     printSelected(v, r);
     std::cout << "  \"conflicts_used\": " << conflicts
               << ",\n  \"feasible\": " << (conflicts <= B ? "true" : "false")
               << ",\n  \"completed\": " << (r.completed ? "true" : "false")
+              << ",\n  \"omega\": " << maxConcurrencyAll(v) << ",\n  \"state_bound\": " << activeSetBound(maxConcurrencyAll(v), B)
+              << ",\n  \"ops\": " << r.ops << ",\n  \"peak\": " << r.peak
               << ",\n  \"nodes\": " << r.nodes << ",\n  \"pruned\": " << r.pruned
               << ",\n  \"graph_ms\": " << graphMs << ",\n  \"runtime_ms\": " << ms << "\n}\n";
     return 0;

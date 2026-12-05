@@ -8,14 +8,19 @@ struct Result {
     long long profit = 0;
     long long nodes = 0;   // search nodes visited (Problem B solvers)
     long long pruned = 0;  // branches cut by the upper bound (Problem B solvers)
+    long long ops = 0;     // elementary operations (comparisons / transitions), for asymptotic checks
+    long long peak = 0;    // largest DP layer (number of states alive at once), Problem B DP
     bool completed = true; // false if a node limit stopped the search early (profit is then only a lower bound)
 };
 
 // ---- sweep_line.cpp ----
 long long totalProfit(const std::vector<Interval>& v, const std::vector<int>& subset);
 // Max number of simultaneously active intervals among `subset`. O(m log m).
-int maxConcurrency(const std::vector<Interval>& v, const std::vector<int>& subset);
-int maxConcurrencyAll(const std::vector<Interval>& v);
+// If `ops` is non-null it receives the number of elementary operations (sort comparisons + scan steps).
+int maxConcurrency(const std::vector<Interval>& v, const std::vector<int>& subset, long long* ops = nullptr);
+int maxConcurrencyAll(const std::vector<Interval>& v, long long* ops = nullptr);
+// O(n^2) reference: for every interval count the intervals covering its start. `ops` counts the n^2 pair checks.
+int maxConcurrencyPairwise(const std::vector<Interval>& v, long long* ops = nullptr);
 // Independent feasibility check for Problem A: concurrency <= k.
 bool isFeasibleK(const std::vector<Interval>& v, const std::vector<int>& subset, int k);
 
@@ -27,5 +32,9 @@ Result greedyProfitPerDuration(const std::vector<Interval>& v, int k);
 // ---- brute_force.cpp ----  exact for any k, but O(n * 2^n); requires n <= 25
 Result bruteForce(const std::vector<Interval>& v, int k);
 
-// ---- dp.cpp ----  exact for k = 1 only, O(n log n)
+// ---- dp.cpp ----  exact for k = 1 only, O(n log n); r.ops = sort comparisons + binary-search probes + n recurrence evaluations
 Result dpWeightedInterval(const std::vector<Interval>& v);
+// The same recurrence OPT(i) = max(OPT(i-1), w_i + OPT(p(i))) evaluated by plain recursion WITHOUT memoisation.
+// Exponential: p(i) = i-1 (disjoint intervals) gives 2^n calls, p(i) = i-2 gives Fibonacci (phi^n) growth. r.ops = r.nodes = number of calls;
+// stops after callLimit calls (completed = false). r.selected is not reconstructed. Requires n <= 5000.
+Result dpNaiveRecursive(const std::vector<Interval>& v, long long callLimit);

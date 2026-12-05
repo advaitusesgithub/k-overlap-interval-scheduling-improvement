@@ -1,8 +1,9 @@
 // bench.cpp : experiment runner. Writes CSV files used by experiments/plot_results.py
-// bench [--exp all|h1|h2|ablation] [--out experiments/results] [--reps 5] [--quick]
+// bench [--exp all|h1|h2|ablation|asym] [--out experiments/results] [--reps 5] [--quick]
 //   h1       : DP vs brute force, DP scaling, greedy quality vs DP optimum   (hypothesis H1)
 //   h2       : sweep line vs pairwise (concurrency + conflict graph)         (hypothesis H2)
 //   ablation : Problem B: incumbent x bound x ordering                        (hypotheses H3, H4)
+//   asym     : operation counts for every rung of the improvement ladder      (asymptotic claims)
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -192,6 +193,103 @@ static void expAblation(const string& dir, bool quick) {
     }
 }
 
+
+// ------------------------------------------------------------------ Asymptotics (operation counts, not timings)
+// p(i) = i-2 family: un-memoised recursion makes C(i) = 1 + C(i-1) + C(i-2) calls (Fibonacci growth)
+static vector<Interval> chainFamily(int n) {
+    vector<Interval> r;
+    for (int i = 1; i <= n; ++i) r.push_back({"C" + to_string(i), 2LL * i, 2LL * i + 3, 1 + (i * 37) % 50});
+    return r;
+}
+
+static void expAsym(const string& dir, bool quick) {
+    progress("Asymptotics: operation counts per algorithm");
+    ofstream out(dir + "/asym_ladder.csv");
+    out << "problem,family,algo,n,B,density,omega,ops,states,completed\n";
+    auto row = [&](const string& prob, const string& fam, const string& algo, int n, long long B, double dens,
+                   int omega, long long ops, long long states, bool done) {
+        out << prob << "," << fam << "," << algo << "," << n << "," << B << "," << dens << "," << omega << ","
+            << ops << "," << states << "," << (done ? 1 : 0) << "\n";
+    };
+    // ---- Problem A, k = 1, worst-case chain family
+    for (int n = 6; n <= (quick ? 16 : 20); n += 2) {
+        auto v = chainFamily(n);
+        Result r = bruteForce(v, 1);
+        row("A", "chain", "brute", n, 0, 0, 2, r.nodes, 0, true);
+    }
+    for (int n = 10; n <= (quick ? 30 : 36); n += 2) {
+        auto v = chainFamily(n);
+        Result r = dpNaiveRecursive(v, 100000000LL);
+        row("A", "chain", "dp_naive", n, 0, 0, 2, r.ops, 0, r.completed);
+    }
+    for (int n = 10; n <= (quick ? 20 : 24); n += 2) {  // pairwise disjoint: p(i) = i-1, C(n) = 2^(n+1) - 1
+        vector<Interval> v;
+        for (int i = 0; i < n; ++i) v.push_back({"D" + to_string(i), 10LL * i, 10LL * i + 5, 1 + (i * 37) % 50});
+        Result r = dpNaiveRecursive(v, 100000000LL);
+        row("A", "disjoint", "dp_naive_disjoint", n, 0, 0, 1, r.ops, 0, r.completed);
+    }
+    for (int e = 10; e <= (quick ? 16 : 20); ++e) {
+        int n = 1 << e;
+        auto v = chainFamily(n);
+        Result r = dpWeightedInterval(v);
+        row("A", "chain", "dp_memo", n, 0, 0, 2, r.ops, 0, true);
+    }
+    // ---- max concurrency: sweep line vs pairwise (random, density 4)
+    for (int e = 8; e <= (quick ? 12 : 20); ++e) {
+        int n = 1 << e;
+        auto v = makeInstance(n, 4.0, 1);
+        long long so = 0, po = 0;
+        int a = maxConcurrencyAll(v, &so);
+        row("conc", "random", "sweep", n, 0, 4.0, a, so, 0, true);
+        if (e <= (quick ? 11 : 14)) {
+            int b = maxConcurrencyPairwise(v, &po);
+            if (a != b) { cerr << "MISMATCH concurrency in asym\n"; exit(1); }
+            row("conc", "random", "pairwise", n, 0, 4.0, a, po, 0, true);
+        }
+    }
+    // ---- Problem B, fixed budget, random density 2
+    const long long Bfix = 3;
+    for (int n = 12; n <= (quick ? 28 : 36); n += 4) {
+        auto v = makeInstance(n, 2.0, 1);
+        Graph g = buildConflictGraph(v);
+        int omega = maxConcurrencyAll(v);
+        BOptions plain; plain.nodeLimit = 20000000LL;
+        BOptions full; full.order = Order::DegreeDesc; full.greedyIncumbent = true; full.useBound = true; full.nodeLimit = 20000000LL;
+        Result a = branchAndBound(v, g, Bfix, plain), b = branchAndBound(v, g, Bfix, full), c = dpSweepB(v, Bfix);
+        if ((a.completed && a.profit != c.profit) || (b.completed && b.profit != c.profit)) { cerr << "MISMATCH in asym (B)\n"; exit(1); }
+        row("B", "random", "backtrack", n, Bfix, 2.0, omega, a.nodes, a.nodes, a.completed);
+        row("B", "random", "bnb", n, Bfix, 2.0, omega, b.nodes, b.nodes, b.completed);
+        row("B", "random", "dp_sweep", n, Bfix, 2.0, omega, c.ops, c.nodes, true);
+    }
+    for (int e = 6; e <= (quick ? 10 : 13); ++e) {
+        int n = 1 << e;
+        auto v = makeInstance(n, 2.0, 1);
+        int omega = maxConcurrencyAll(v);
+        Result c = dpSweepB(v, Bfix);
+        row("B", "random", "dp_sweep", n, Bfix, 2.0, omega, c.ops, c.nodes, true);
+        if (e <= (quick ? 9 : 11)) {
+            Result d = dpSweepB(v, Bfix, DpBOptions{false, true});
+            if (d.profit != c.profit) { cerr << "MISMATCH split/unsplit in asym\n"; exit(1); }
+            row("B", "random", "dp_sweep_nosplit", n, Bfix, 2.0, omega, d.ops, d.nodes, true);
+        }
+    }
+    // ---- Problem B: dependence on the budget B and on the overlap omega (n fixed)
+    {
+        const int n = quick ? 800 : 2000;
+        auto v = makeInstance(n, 3.0, 1);
+        int omega = maxConcurrencyAll(v);
+        for (long long B : {0, 1, 2, 3, 4, 6, 8, 12, 16, 24}) {
+            Result r = dpSweepB(v, B);
+            row("Bscale", "random", "dp_sweep", n, B, 3.0, omega, r.ops, r.nodes, true);
+        }
+        for (double d : {1.0, 2.0, 4.0, 8.0, 16.0}) {
+            auto w = makeInstance(n, d, 1);
+            Result r = dpSweepB(w, 4);
+            row("omegascale", "random", "dp_sweep", n, 4, d, maxConcurrencyAll(w), r.ops, r.nodes, true);
+        }
+    }
+}
+
 int main(int argc, char** argv) {
     map<string, string> a;
     bool quick = false;
@@ -204,12 +302,13 @@ int main(int argc, char** argv) {
     string dir = a.count("--out") ? a["--out"] : "experiments/results";
     int reps = 5;
     try { if (a.count("--reps")) reps = stoi(a["--reps"]); } catch (...) { cerr << "invalid --reps\n"; return 2; }
-    if (exp != "all" && exp != "h1" && exp != "h2" && exp != "ablation") { cerr << "unknown --exp\n"; return 2; }
+    if (exp != "all" && exp != "h1" && exp != "h2" && exp != "ablation" && exp != "asym") { cerr << "unknown --exp\n"; return 2; }
     fs::create_directories(dir);
     cerr << "bench: exp=" << exp << " out=" << dir << " reps=" << reps << (quick ? " (quick)" : "") << "\n";
     if (exp == "all" || exp == "h1") expH1(dir, reps, quick);
     if (exp == "all" || exp == "h2") expH2(dir, reps, quick);
     if (exp == "all" || exp == "ablation") expAblation(dir, quick);
+    if (exp == "all" || exp == "asym") expAsym(dir, quick);
     cerr << "done. CSV files in " << dir << "\n";
     return 0;
 }

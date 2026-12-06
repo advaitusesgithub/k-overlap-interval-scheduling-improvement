@@ -18,6 +18,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CSV_COLUMNS = ["id", "start", "end", "profit"]
 
 
+def results_dir() -> Path:
+    """Where bench / plot_results.py write their output. KOIS_RESULTS_DIR overrides it."""
+    return Path(os.environ.get("KOIS_RESULTS_DIR", REPO_ROOT / "experiments" / "results"))
+
+
 class EngineError(RuntimeError):
     """Raised when the engine cannot be found, fails, or rejects its input."""
 
@@ -85,6 +90,8 @@ def run_engine(
     incumbent: bool | None = None,
     bound: bool | None = None,
     limit: int | None = None,
+    split: bool | None = None,
+    pareto: bool | None = None,
     timeout: float = 120,
 ) -> dict:
     """Run one algorithm. Returns the engine's JSON dict (raises EngineError on failure)."""
@@ -94,6 +101,8 @@ def run_engine(
         cmd = [exe, "--mode", mode, "--algo", algo, "--input", path]
         if mode == "A":
             cmd += ["--k", str(int(k if k is not None else 1))]
+            if limit:
+                cmd += ["--limit", str(int(limit))]
         else:
             cmd += ["--B", str(int(B if B is not None else 0))]
             if order:
@@ -102,6 +111,10 @@ def run_engine(
                 cmd += ["--incumbent", "1" if incumbent else "0"]
             if bound is not None and algo == "bnb":
                 cmd += ["--bound", "1" if bound else "0"]
+            if split is not None and algo == "dp_sweep":
+                cmd += ["--split", "1" if split else "0"]
+            if pareto is not None and algo == "dp_sweep":
+                cmd += ["--pareto", "1" if pareto else "0"]
             if limit:
                 cmd += ["--limit", str(int(limit))]
         return _run(cmd, timeout)

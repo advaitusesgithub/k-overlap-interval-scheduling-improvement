@@ -223,6 +223,10 @@ static void expAsym(const string& dir, bool quick) {
         Result r = dpNaiveRecursive(v, 100000000LL);
         row("A", "chain", "dp_naive", n, 0, 0, 2, r.ops, 0, r.completed);
     }
+    for (int n = 6; n <= 36; n += 2) {  // same chain family as the plain recursion, for side-by-side plots
+        Result r = dpWeightedInterval(chainFamily(n));
+        row("A", "chain", "dp_memo_small", n, 0, 0, 2, r.ops, 0, true);
+    }
     for (int n = 10; n <= (quick ? 20 : 24); n += 2) {  // pairwise disjoint: p(i) = i-1, C(n) = 2^(n+1) - 1
         vector<Interval> v;
         for (int i = 0; i < n; ++i) v.push_back({"D" + to_string(i), 10LL * i, 10LL * i + 5, 1 + (i * 37) % 50});

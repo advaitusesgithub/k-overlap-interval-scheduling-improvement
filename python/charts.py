@@ -132,3 +132,47 @@ def comparison_figures(res: pd.DataFrame) -> list[go.Figure]:
                     yaxis=dict(rangemode="tozero"))
     figs.append(f)
     return figs
+
+
+# ----------------------------------------------------------------------------- evidence figures (operation counts)
+def _line(fig, d, name, color, dash=None):
+    d = d.sort_values("n")
+    fig.add_trace(go.Scatter(x=d["n"], y=d["ops"], mode="lines+markers", name=name,
+                             line=dict(color=color, width=2.5, dash=dash), marker=dict(size=6)))
+
+
+def evidence_exponential_vs_poly(df: pd.DataFrame) -> go.Figure:
+    """Problem A, k = 1: work against n for subsets, plain recursion and the memoised DP (small n)."""
+    fig = go.Figure()
+    ok = df[(df.problem == "A") & (df.completed == 1) & (df.n <= 36)]
+    _line(fig, ok[ok.algo == "brute"], "Brute force, 2ⁿ", "#d6453d")
+    _line(fig, ok[ok.algo == "dp_naive_disjoint"], "Plain recursion, disjoint intervals, 2ⁿ", "#e8913a", "dot")
+    _line(fig, ok[ok.algo == "dp_naive"], "Plain recursion, overlapping chain, φⁿ", "#8e6bbf")
+    _line(fig, ok[ok.algo == "dp_memo_small"], "Memoised DP, n log n", SELECTED)
+    fig.update_layout(height=360, yaxis_type="log", xaxis_title="number of intervals n",
+                      yaxis_title="operations (log scale)", margin=dict(l=10, r=10, t=20, b=40),
+                      legend=dict(orientation="h", y=-0.3))
+    return fig
+
+
+def evidence_quadratic_vs_nlogn(df: pd.DataFrame) -> go.Figure:
+    fig = go.Figure()
+    ok = df[(df.problem == "conc") & (df.completed == 1)]
+    _line(fig, ok[ok.algo == "pairwise"], "Pairwise comparison, n²", "#d6453d")
+    _line(fig, ok[ok.algo == "sweep"], "Sweep line, n log n", SELECTED)
+    fig.update_layout(height=360, xaxis_type="log", yaxis_type="log", xaxis_title="number of intervals n (log scale)",
+                      yaxis_title="operations (log scale)", margin=dict(l=10, r=10, t=20, b=40),
+                      legend=dict(orientation="h", y=-0.3))
+    return fig
+
+
+def evidence_problem_b_wall(df: pd.DataFrame) -> go.Figure:
+    fig = go.Figure()
+    ok = df[(df.problem == "B") & (df.completed == 1)]
+    _line(fig, ok[ok.algo == "backtrack"], "Backtracking", "#d6453d")
+    _line(fig, ok[ok.algo == "bnb"], "Branch-and-bound", "#e8913a")
+    _line(fig, ok[ok.algo == "dp_sweep"], "Sweep-order DP", SELECTED)
+    fig.update_layout(height=360, xaxis_type="log", yaxis_type="log", xaxis_title="number of intervals n (log scale)",
+                      yaxis_title="search nodes / operations (log scale)", margin=dict(l=10, r=10, t=20, b=40),
+                      legend=dict(orientation="h", y=-0.3))
+    return fig

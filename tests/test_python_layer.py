@@ -175,6 +175,75 @@ class TestCharts(unittest.TestCase):
         self.assertEqual(len(charts.comparison_figures(res)), 3)
 
 
+def _quick_results(tmp: Path) -> bool:
+    """Run the C++ bench in quick mode into tmp (about 3 s). Returns False if bench is unavailable."""
+    import subprocess
+    try:
+        exe = str(bridge.find_executable("bench"))
+    except bridge.EngineError:
+        return False
+    for exp in ("asym", "flow"):
+        subprocess.run([exe, "--exp", exp, "--quick", "--out", str(tmp)], capture_output=True, check=True)
+    return True
+
+
+class TestLearn(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.have = _quick_results(Path(cls.tmp.name))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_every_rung_is_complete(self):
+        import learn
+        for key, (heading, rungs) in learn.LADDERS.items():
+            self.assertTrue(heading)
+            self.assertGreaterEqual(len(rungs), 2, key)
+            for r in rungs:
+                for field in ("title", "idea", "solve", "bound", "unit", "measured"):
+                    self.assertTrue(r[field], f"{key}/{r['key']} missing {field}")
+
+    def test_complexity_table_covers_every_algorithm(self):
+        import learn
+        for algo in ("greedy_finish", "greedy_profit", "greedy_ratio", "dp", "flow", "dp_naive", "brute"):
+            self.assertIn(("A", algo), learn.COMPLEXITY)
+        for algo in ("backtrack", "bnb", "dp_sweep", "brute"):
+            self.assertIn(("B", algo), learn.COMPLEXITY)
+
+    def test_measured_verdicts_from_data(self):
+        if not self.have:
+            self.skipTest("bench executable not built")
+        import learn
+        v = learn.measured_verdicts(Path(self.tmp.name))
+        for key in ("brute", "dp_naive", "dp_memo", "pairwise", "sweep", "backtrack", "bnb", "dp_sweep", "flow", "greedy"):
+            self.assertIn(key, v)
+        self.assertIn("2.00", v["brute"])
+        self.assertIn("n^2.00", v["pairwise"])
+        self.assertEqual(learn.measured_verdicts(Path(self.tmp.name) / "missing"), {})
+
+    def test_every_measured_key_has_a_verdict(self):
+        if not self.have:
+            self.skipTest("bench executable not built")
+        import learn
+        v = learn.measured_verdicts(Path(self.tmp.name))
+        for _, (_heading, rungs) in learn.LADDERS.items():
+            for r in rungs:
+                for m in r["measured"]:
+                    self.assertIn(m, v, f"no measured verdict for {m}")
+
+    def test_evidence_figures_have_traces(self):
+        if not self.have:
+            self.skipTest("bench executable not built")
+        ev = pd.read_csv(Path(self.tmp.name) / "asym_ladder.csv")
+        self.assertEqual(len(charts.evidence_exponential_vs_poly(ev).data), 4)
+        self.assertEqual(len(charts.evidence_quadratic_vs_nlogn(ev).data), 2)
+        self.assertEqual(len(charts.evidence_problem_b_wall(ev).data), 3)
+
+
 class TestApp(unittest.TestCase):
     def setUp(self):
         try:
@@ -186,32 +255,71 @@ class TestApp(unittest.TestCase):
     def _app(self):
         return self.AppTest.from_file(str(ROOT / "python" / "app.py"), default_timeout=90)
 
+    @staticmethod
+    def _click_run(at):
+        [b for b in at.sidebar.button if b.label == "Run"][0].click().run()
+
     def test_loads_without_error(self):
         at = self._app().run()
         self.assertFalse(at.exception, [e.value for e in at.exception])
 
     def test_mode_a_run(self):
         at = self._app().run()
-        run_btn = [b for b in at.sidebar.button if b.label == "Run"][0]
-        run_btn.click().run()
+        self._click_run(at)
         self.assertFalse(at.exception, [e.value for e in at.exception])
-        table = at.session_state["run"]["table"]
-        self.assertEqual(set(table["label"]), {"Greedy: earliest finish", "Greedy: highest profit",
-                                               "Greedy: profit per duration", "DP"})
-        self.assertEqual(table.loc[table["label"] == "DP", "profit"].iloc[0], 295)
+        t = at.session_state["run"]["table"].set_index("label")
+        self.assertEqual(set(t.index), {"Greedy: earliest finish", "Greedy: profit per duration", "Weighted-interval DP (k = 1)"})
+        self.assertEqual(t.loc["Weighted-interval DP (k = 1)", "profit"], 295)
+        self.assertEqual(t.loc["Greedy: earliest finish", "profit"], 260)
+        self.assertTrue(any("Optimum profit: 295" in s.value for s in at.success))
+
+    def test_mode_a_general_k_uses_flow(self):
+        at = self._app().run()
+        at.sidebar.number_input[0].set_value(2).run()
+        self._click_run(at)
+        self.assertFalse(at.exception, [e.value for e in at.exception])
+        t = at.session_state["run"]["table"].set_index("label")
+        self.assertIn("Min-cost flow (exact, any k)", t.index)
+        flow = t.loc["Min-cost flow (exact, any k)"]
+        self.assertTrue(flow["exact"] and flow["feasible"])
+        self.assertGreaterEqual(flow["profit"], t.loc["Greedy: profit per duration", "profit"])
 
     def test_mode_b_run(self):
         at = self._app().run()
         at.sidebar.radio[1].set_value("B: at most B overlapping pairs").run()
-        run_btn = [b for b in at.sidebar.button if b.label == "Run"][0]
-        run_btn.click().run()
+        self._click_run(at)
         self.assertFalse(at.exception, [e.value for e in at.exception])
-        table = at.session_state["run"]["table"]
-        self.assertEqual(len(table), 2)
-        self.assertEqual(table["profit"].nunique(), 1)  # both exact solvers agree
-        self.assertTrue(table["feasible"].all())
+        t = at.session_state["run"]["table"]
+        self.assertEqual(set(t["label"]), {"Backtracking", "Branch-and-bound (degree order)", "Sweep-order DP"})
+        self.assertEqual(t["profit"].nunique(), 1)
+        self.assertTrue(t["feasible"].all() and t["exact"].all())
 
-    def test_invalid_manual_data_is_rejected(self):
+    def test_learn_and_evidence_tabs_render_with_data(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            if not _quick_results(Path(tmp)):
+                self.skipTest("bench executable not built")
+            os.environ["KOIS_RESULTS_DIR"] = tmp
+            try:
+                at = self._app().run()
+            finally:
+                del os.environ["KOIS_RESULTS_DIR"]
+            self.assertFalse(at.exception, [e.value for e in at.exception])
+            self.assertGreaterEqual(len(at.success), 3)  # measured verdict boxes in the Learn tab
+
+    def test_learn_tab_without_data_does_not_crash(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["KOIS_RESULTS_DIR"] = tmp
+            try:
+                at = self._app().run()
+            finally:
+                del os.environ["KOIS_RESULTS_DIR"]
+            self.assertFalse(at.exception, [e.value for e in at.exception])
+
+    def test_manual_entry_loads(self):
         at = self._app().run()
         at.sidebar.radio[0].set_value("Manual entry").run()
         self.assertFalse(at.exception, [e.value for e in at.exception])

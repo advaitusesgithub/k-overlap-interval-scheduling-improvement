@@ -33,7 +33,7 @@ Ends sort before starts at equal times because intervals are half-open.
 
 | Rung | Idea | Bound |
 |---|---|---|
-| Greedy rules | accept an interval if concurrency stays <= k | O(n log n) after sorting, **no guarantee** |
+| Greedy rules | sort by a rule, accept an interval if concurrency stays <= k | sorting is O(n log n), but each acceptance test scans the selected set, so our implementation is polynomial (not O(n log n)); **no optimality guarantee** |
 | Brute force | try all subsets | O(n 2^n) |
 | State DP over machine end times (contrast only, not implemented) | state = the k machines' last finish times | about n^k states: polynomial for fixed k, exponential in k |
 | **Min-cost flow** | one unit of flow = one machine | **O(n log n + k n log n)**, polynomial in both n and k |

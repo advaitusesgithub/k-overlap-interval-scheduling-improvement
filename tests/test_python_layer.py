@@ -91,6 +91,14 @@ class TestBridge(unittest.TestCase):
         self.assertGreater(out["ops"], 0)
         self.assertGreaterEqual(out["omega"], 1)
 
+    def test_flow_is_exact_for_general_k(self):
+        df = bridge.generate_instance(14, 3.0, 8)
+        for k in (1, 2, 3):
+            f = bridge.run_engine(df, "A", "flow", k=k)
+            self.assertEqual(f["total_profit"], bridge.run_engine(df, "A", "brute", k=k)["total_profit"])
+            self.assertTrue(f["feasible"])
+            self.assertLessEqual(f["max_concurrency"], k)
+
     def test_naive_recursion_matches_dp(self):
         self.assertEqual(bridge.run_engine(WORKSHOPS, "A", "dp_naive", k=1)["total_profit"],
                          bridge.run_engine(WORKSHOPS, "A", "dp", k=1)["total_profit"])

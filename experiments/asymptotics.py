@@ -14,7 +14,9 @@ import numpy as np
 import pandas as pd
 
 RES = Path(sys.argv[1] if len(sys.argv) > 1 else "experiments/results")
-df = pd.read_csv(RES / "asym_ladder.csv")
+_ladder = RES / "asym_ladder.csv"
+df = pd.read_csv(_ladder) if _ladder.exists() else pd.DataFrame(
+    columns=["problem", "family", "algo", "n", "B", "density", "omega", "ops", "states", "completed"])
 PHI = (1 + 5 ** 0.5) / 2
 lg = np.log2
 
@@ -99,6 +101,34 @@ for (prob, algo) in [("A", "dp_memo"), ("conc", "sweep"), ("conc", "pairwise"), 
     ratios = [ops[i + 1] / ops[i] for i in range(len(ns) - 1) if abs(ns[i + 1] / ns[i] - 2) < 1e-9]
     if ratios:
         say(f"  {algo:<10} median x{np.median(ratios):.2f}  (last: x{ratios[-1]:.2f})")
+
+
+# ---------------------------------------------------------------- Problem A, general k: min-cost flow
+if (RES / "flow_scaling.csv").exists():
+    say("\nProblem A with k > 1: min-cost flow  (claimed O(k n log n) time: at most k Dijkstra runs on O(n) arcs)")
+    fs = pd.read_csv(RES / "flow_scaling.csv")
+    say("  ops vs n for fixed k (ops = arcs scanned + heap pushes/pops; the heap's log factor is not counted):")
+    for k, d in fs.groupby("k"):
+        n = d.n.to_numpy(float); ops = d.ops.to_numpy(float)
+        b, rr = r2(np.log(n), np.log(ops))
+        dbl = [ops[i + 1] / ops[i] for i in range(len(n) - 1)]
+        say(f"    k={int(k):<2} ops ~ n^{b:.2f} (R2={rr:.3f}); doubling n multiplies ops by x{np.median(dbl):.2f}; "
+            f"augmentations <= k: {bool((d.augmentations <= k).all())}")
+    fk = pd.read_csv(RES / "flow_k.csv")
+    om = int(fk.omega.iloc[0])
+    lin = fk[fk.k <= om]
+    slope, rk = r2(lin.k.to_numpy(float), lin.ops.to_numpy(float))
+    flat = fk[fk.k > om].ops.nunique() <= 1
+    say(f"  ops vs k (n={int(fk.n.iloc[0])}, omega={om}): linear for k <= omega (about {slope:,.0f} ops per extra machine, "
+        f"R2={rk:.3f}); constant for k > omega: {flat}")
+    fb = pd.read_csv(RES / "flow_vs_brute.csv")
+    say("  exactness check and cost, k = 2:  n: brute ops -> flow ops")
+    say("    " + ";  ".join(f"{int(n)}: {int(b):,} -> {int(f)}" for n, b, f in zip(fb.n, fb.brute_ops, fb.flow_ops)))
+    fg = pd.read_csv(RES / "flow_greedy.csv")
+    t = fg.groupby(["k", "rule"]).ratio.mean().unstack()
+    say("  greedy profit / exact optimum (mean over instances), by k:")
+    say(t.round(3).to_string().replace("\n", "\n    ").join(["    ", ""]))
+    say("  worst single ratio per rule: " + ", ".join(f"{r}={v:.3f}" for r, v in fg.groupby("rule").ratio.min().items()))
 
 (RES / "asymptotics.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"\nwrote {RES / 'asymptotics.txt'}")

@@ -29,10 +29,45 @@ intervals, and the best such set has value OPT(p(i)).
 
 Ends sort before starts at equal times because intervals are half-open.
 
-## Problem A, k > 1
+## Problem A, k > 1 (at most k intervals active at once)
 
-Greedy gives a feasible schedule with no guarantee; brute force is exact for n <= 25. An exact polynomial algorithm
-(min-cost flow, Unit V) is planned.
+| Rung | Idea | Bound |
+|---|---|---|
+| Greedy rules | accept an interval if concurrency stays <= k | O(n log n) after sorting, **no guarantee** |
+| Brute force | try all subsets | O(n 2^n) |
+| State DP over machine end times (contrast only, not implemented) | state = the k machines' last finish times | about n^k states: polynomial for fixed k, exponential in k |
+| **Min-cost flow** | one unit of flow = one machine | **O(n log n + k n log n)**, polynomial in both n and k |
+
+### The flow model
+
+Let t_0 < ... < t_{T-1} be the distinct start and finish times (T <= 2n). Build a DAG on these nodes:
+* idle arc t_i -> t_{i+1}: capacity k, cost 0;
+* interval arc s_i -> f_i: capacity 1, cost -w_i.
+
+Send k units of flow from t_0 to t_{T-1}. A path of one unit alternates idle arcs and interval arcs, so it is one
+machine's non-overlapping schedule.
+
+Claim: the maximum profit with concurrency <= k equals minus the minimum cost of a k-unit flow.
+
+* A feasible set S gives a flow. Let c_i be the number of intervals of S covering the slot (t_i, t_{i+1}), c_i <= k.
+  Put flow 1 on the arcs of S and k - c_i on idle arc i. At node t_i, inflow = (k - c_{i-1}) + (intervals ending
+  there) and outflow = (k - c_i) + (intervals starting there); these agree because c_i = c_{i-1} - ends + starts.
+  The cost is -profit(S).
+* A flow gives a feasible set. A min-cost flow can be taken integral (integrality theorem, Unit V). All arcs point
+  forward, so exactly k units cross every slot: idle_i + (intervals covering the slot) = k. Hence at most k selected
+  intervals cover any slot, and the cost is -profit.
+
+Half-open intervals need no special case: a finish and a start at the same time share a node, so the pair can sit on
+one path (touching intervals do not overlap).
+
+Algorithm: successive shortest paths with potentials. All arcs point forward, so the initial potentials come from one
+pass over the DAG, O(n). Each augmentation is one Dijkstra run with non-negative reduced costs on O(n) nodes and arcs,
+O(n log n) with a binary heap. At most k augmentations are needed (each pushes at least one unit), and the loop stops
+early once the cheapest remaining path has no profit, which happens by k = omega. Total O(n log n + k n log n).
+
+This is a classical formulation (fixed interval scheduling on identical machines, Arkin and Silverberg 1987). We
+implement and measure it; we do not claim it as new. The k = 1 case reproduces the weighted-interval DP exactly,
+which the tests check.
 
 ## Problem B (at most B overlapping pairs)
 
@@ -83,5 +118,6 @@ maximum-weight independent set on an interval graph, which is polynomial.
 | Pairwise concurrency | Theta(n^2) | n^2.00 | 1 |
 | Sweep concurrency | Theta(n log n) | n^1.10 | 2.6 to 2.8 |
 | Sweep-order DP (omega, B fixed) | O(n) | n^0.99 | 24 to 48 |
+| Flow, k fixed (ops = arcs + heap pushes/pops) | O(n) ops, O(n log n) time | n^1.00 | constant |
 
 Doubling n multiplies the work by about 2.1 for the sort-based algorithms, 4.0 for pairwise, 2.0 for the DP.

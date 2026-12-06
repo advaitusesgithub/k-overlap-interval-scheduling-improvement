@@ -14,7 +14,8 @@ set(ENGINE_SRC
   cpp/src/dp.cpp
   cpp/src/conflict_graph.cpp
   cpp/src/search_b.cpp
-  cpp/src/dp_b.cpp)
+  cpp/src/dp_b.cpp
+  cpp/src/flow.cpp)
 
 add_library(engine_core STATIC ${ENGINE_SRC})
 target_include_directories(engine_core PUBLIC cpp/include)
@@ -39,3 +40,6 @@ target_link_libraries(run_tests_gen engine_core)
 
 add_executable(run_tests_dp tests/run_tests_dp.cpp)
 target_link_libraries(run_tests_dp engine_core)
+
+add_executable(run_tests_flow tests/run_tests_flow.cpp)
+target_link_libraries(run_tests_flow engine_core)

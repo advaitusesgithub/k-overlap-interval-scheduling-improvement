@@ -38,3 +38,21 @@ Doubling test (work multiplier when n doubles; linear 2.0, n log n ~2.1, quadrat
   sweep      median x2.13  (last: x2.13)
   pairwise   median x4.00  (last: x4.00)
   dp_sweep   median x2.03  (last: x2.03)
+
+Problem A with k > 1: min-cost flow  (claimed O(k n log n) time: at most k Dijkstra runs on O(n) arcs)
+  ops vs n for fixed k (ops = arcs scanned + heap pushes/pops; the heap's log factor is not counted):
+    k=1  ops ~ n^1.00 (R2=1.000); doubling n multiplies ops by x2.00; augmentations <= k: True
+    k=2  ops ~ n^1.00 (R2=1.000); doubling n multiplies ops by x2.00; augmentations <= k: True
+    k=4  ops ~ n^1.00 (R2=1.000); doubling n multiplies ops by x2.00; augmentations <= k: True
+    k=8  ops ~ n^1.00 (R2=1.000); doubling n multiplies ops by x2.00; augmentations <= k: True
+  ops vs k (n=20000, omega=24): linear for k <= omega (about 95,934 ops per extra machine, R2=0.999); constant for k > omega: True
+  exactness check and cost, k = 2:  n: brute ops -> flow ops
+    8: 256 -> 172;  10: 1,024 -> 176;  12: 4,096 -> 256;  14: 16,384 -> 270;  16: 65,536 -> 314;  18: 262,144 -> 360;  20: 1,048,576 -> 374
+  greedy profit / exact optimum (mean over instances), by k:
+    rule  earliest_finish  highest_profit  profit_per_duration
+    k                                                         
+    1               0.806           0.849                0.937
+    2               0.831           0.908                0.951
+    4               0.875           0.960                0.973
+    8               0.932           0.990                0.990
+  worst single ratio per rule: earliest_finish=0.742, highest_profit=0.637, profit_per_duration=0.901

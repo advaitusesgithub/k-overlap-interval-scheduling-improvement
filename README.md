@@ -30,6 +30,7 @@ cmake --build build
 .\build\run_tests_b.exe      # Problem B   (16 checks)
 .\build\run_tests_gen.exe    # generator   (7 checks)
 .\build\run_tests_dp.exe     # Problem B DP, naive recursion, operation counters (22 checks)
+.\build\run_tests_flow.exe   # min-cost flow for general k (19 checks)
 ```
 
 After replacing source files, do a clean rebuild (`Remove-Item -Recurse -Force build`) so stale objects are not reused.
@@ -46,7 +47,7 @@ After replacing source files, do a clean rebuild (`Remove-Item -Recurse -Force b
 
 | Mode | Algorithms | Options |
 |---|---|---|
-| A | `greedy_finish`, `greedy_profit`, `greedy_ratio`, `dp` (k = 1), `dp_naive` (k = 1, `--limit` calls), `brute` (n <= 25) | `--k` |
+| A | `greedy_finish`, `greedy_profit`, `greedy_ratio`, `dp` (k = 1), `dp_naive` (k = 1, `--limit` calls), `flow` (exact, any k), `brute` (n <= 25) | `--k` |
 | B | `backtrack`, `bnb`, `dp_sweep`, `brute` (n <= 25) | `--B`, `--order input\|degree\|profit\|ratio`, `--incumbent 0\|1`, `--bound 0\|1`, `--limit <nodes>`, `--split 0\|1`, `--pareto 0\|1` |
 | info | dataset statistics (sweep-line concurrency and conflict graph) | `--edges 1` |
 

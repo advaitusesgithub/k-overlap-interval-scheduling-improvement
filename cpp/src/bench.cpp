@@ -1,8 +1,9 @@
 // bench.cpp : experiment runner. Writes CSV files used by experiments/plot_results.py
-// bench [--exp all|h1|h2|ablation|asym] [--out experiments/results] [--reps 5] [--quick]
+// bench [--exp all|h1|h2|ablation|asym|flow] [--out experiments/results] [--reps 5] [--quick]
 //   h1       : DP vs brute force, DP scaling, greedy quality vs DP optimum   (hypothesis H1)
 //   h2       : sweep line vs pairwise (concurrency + conflict graph)         (hypothesis H2)
 //   ablation : Problem B: incumbent x bound x ordering                        (hypotheses H3, H4)
+//   flow     : exact min-cost-flow scheduling for general k vs greedy and brute force
 //   asym     : operation counts for every rung of the improvement ladder      (asymptotic claims)
 #include <algorithm>
 #include <chrono>
@@ -290,6 +291,59 @@ static void expAsym(const string& dir, bool quick) {
     }
 }
 
+// ------------------------------------------------------------------ Min-cost flow (Problem A, general k)
+static void expFlow(const string& dir, bool quick) {
+    progress("Flow: exact scheduling for general k");
+    {
+        ofstream out(dir + "/flow_vs_brute.csv");
+        out << "n,k,brute_ops,flow_ops,profit_match\n";
+        for (int n = 8; n <= (quick ? 16 : 20); n += 2) {
+            auto v = makeInstance(n, 4.0, 1);
+            Result b = bruteForce(v, 2), f = flowSchedule(v, 2);
+            if (b.profit != f.profit) { cerr << "MISMATCH flow vs brute at n=" << n << "\n"; exit(1); }
+            out << n << ",2," << b.nodes << "," << f.ops << ",1\n";
+        }
+    }
+    {
+        ofstream out(dir + "/flow_scaling.csv");
+        out << "k,n,omega,ops,augmentations,ms\n";
+        for (int k : {1, 2, 4, 8})
+            for (int e = 10; e <= (quick ? 13 : 17); ++e) {
+                int n = 1 << e;
+                auto v = makeInstance(n, 4.0, 1);
+                Result r;
+                double ms = medianMs(3, [&] { r = flowSchedule(v, k); });
+                if (k == 1 && r.profit != dpWeightedInterval(v).profit) { cerr << "MISMATCH flow vs DP at n=" << n << "\n"; exit(1); }
+                out << k << "," << n << "," << maxConcurrencyAll(v) << "," << r.ops << "," << r.nodes << "," << ms << "\n";
+            }
+    }
+    {
+        ofstream out(dir + "/flow_k.csv");
+        out << "n,omega,k,ops,augmentations,profit\n";
+        int n = quick ? 4000 : 20000;
+        auto v = makeInstance(n, 8.0, 1);
+        int omega = maxConcurrencyAll(v);
+        for (int k = 1; k <= omega + 4; ++k) {
+            Result r = flowSchedule(v, k);
+            out << n << "," << omega << "," << k << "," << r.ops << "," << r.nodes << "," << r.profit << "\n";
+        }
+    }
+    {
+        ofstream out(dir + "/flow_greedy.csv");
+        out << "density,k,seed,rule,ratio\n";
+        int n = quick ? 300 : 1000, seeds = quick ? 5 : 20;
+        for (double d : {2.0, 4.0, 8.0, 16.0})
+            for (int k : {1, 2, 4, 8})
+                for (int seed = 1; seed <= seeds; ++seed) {
+                    auto v = makeInstance(n, d, 9000 + seed);
+                    double opt = (double)flowSchedule(v, k).profit;
+                    out << d << "," << k << "," << seed << ",earliest_finish," << greedyEarliestFinish(v, k).profit / opt << "\n";
+                    out << d << "," << k << "," << seed << ",highest_profit," << greedyHighestProfit(v, k).profit / opt << "\n";
+                    out << d << "," << k << "," << seed << ",profit_per_duration," << greedyProfitPerDuration(v, k).profit / opt << "\n";
+                }
+    }
+}
+
 int main(int argc, char** argv) {
     map<string, string> a;
     bool quick = false;
@@ -302,13 +356,14 @@ int main(int argc, char** argv) {
     string dir = a.count("--out") ? a["--out"] : "experiments/results";
     int reps = 5;
     try { if (a.count("--reps")) reps = stoi(a["--reps"]); } catch (...) { cerr << "invalid --reps\n"; return 2; }
-    if (exp != "all" && exp != "h1" && exp != "h2" && exp != "ablation" && exp != "asym") { cerr << "unknown --exp\n"; return 2; }
+    if (exp != "all" && exp != "h1" && exp != "h2" && exp != "ablation" && exp != "asym" && exp != "flow") { cerr << "unknown --exp\n"; return 2; }
     fs::create_directories(dir);
     cerr << "bench: exp=" << exp << " out=" << dir << " reps=" << reps << (quick ? " (quick)" : "") << "\n";
     if (exp == "all" || exp == "h1") expH1(dir, reps, quick);
     if (exp == "all" || exp == "h2") expH2(dir, reps, quick);
     if (exp == "all" || exp == "ablation") expAblation(dir, quick);
     if (exp == "all" || exp == "asym") expAsym(dir, quick);
+    if (exp == "all" || exp == "flow") expFlow(dir, quick);
     cerr << "done. CSV files in " << dir << "\n";
     return 0;
 }

@@ -1,5 +1,5 @@
 // main.cpp : CLI for the k-Overlap Interval Scheduling engine
-// Mode A: engine --mode A --algo greedy_finish|greedy_profit|greedy_ratio|brute|dp|dp_naive --k <int> --input f.csv
+// Mode A: engine --mode A --algo greedy_finish|greedy_profit|greedy_ratio|brute|dp|dp_naive|flow --k <int> --input f.csv
 // Info:   engine --mode info --input f.csv [--edges 1]   (dataset statistics, optional conflict edge list)
 // Mode B: engine --mode B --algo backtrack|bnb|dp_sweep|brute --B <int> --input f.csv
 //           [--order input|degree|profit|ratio] [--incumbent 0|1] [--bound 0|1] [--limit <max nodes>] [--split 0|1] [--pareto 0|1]
@@ -92,6 +92,7 @@ int main(int argc, char** argv) {
             else if (algo == "greedy_profit") r = greedyHighestProfit(v, k);
             else if (algo == "greedy_ratio") r = greedyProfitPerDuration(v, k);
             else if (algo == "brute") r = bruteForce(v, k);
+            else if (algo == "flow") r = flowSchedule(v, k);
             else if (algo == "dp") {
                 if (k != 1) return fail("dp is exact only for k = 1", 2);
                 r = dpWeightedInterval(v);
